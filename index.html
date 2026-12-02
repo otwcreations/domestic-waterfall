@@ -264,12 +264,12 @@
         <div class="card-label">BMOnian Translator (Badlands)</div>
         <div>
           <label class="field-label" for="bmoPlainIn">Text Entry Window</label>
-          <input type="text" id="bmoPlainIn" value="HELLO BADLANDS" placeholder="Type text for BMO..." onkeydown="if(event.key==='Enter') runBmonianEncode()">
+          <input type="text" id="bmoPlainIn" value="THINK FAST BMO" placeholder="Type text for BMO..." onkeydown="if(event.key==='Enter') runBmonianEncode()">
           <div style="margin-top:8px;">
             <label class="field-label" for="bmoStyle">Output Style</label>
             <select id="bmoStyle" onchange="runBmonianEncode()">
-              <option value="sym" selected>Badlands Symbols</option>
-              <option value="txt">Letters (BMOnian)</option>
+              <option value="txt" selected>Letters (BMOnian)</option>
+              <option value="sym">Badlands Symbols</option>
             </select>
           </div>
           <button type="button" class="bmo-btn bmo-btn-blue" onclick="runBmonianEncode()">Generate in BMOnian</button>
@@ -306,211 +306,112 @@
     const MSG_TALKBACK_ID   = "58554";
     const MSG_TALKBACK_KEY  = "NBNAMBLAE861C017";
 
-    // ===================== STANDALONE BMONIAN (BADLANDS) CODEC =====================
-    const BMONIAN_GLYPHS = [
-      "⟁", "⌬", "⏣", "⧖", "⚶", "⛨",
-      "◬", "⏚", "⧂", "⟐", "⏢", "⧃",
-      "⚸", "⛢", "◰", "⏛", "⧆", "⚹",
-      "◈", "◵", "⏞", "⧇", "⚻", "⛣",
-      "◶", "⏠"
+    // ===================== STANDALONE 1-TO-1 BMONIAN CODEC =====================
+    // Bijective table: multi-letter groups + single letters map 1-to-1 to
+    // scrambled English letters & flipped/sideways characters (e.g. THINK -> XeJꓘ)
+    const BMO_LEXICON = [
+      // Multi-letter groups (checked longest-first)
+      { plain: "ING", letter: "G", sym: "⟁" },
+      { plain: "TH",  letter: "X", sym: "⌬" },
+      { plain: "SH",  letter: "Q", sym: "⏣" },
+      { plain: "CH",  letter: "Z", sym: "⧖" },
+      { plain: "PH",  letter: "F", sym: "⚶" },
+      { plain: "QU",  letter: "K", sym: "⛨" },
+      { plain: "ER",  letter: "R", sym: "◬" },
+      // Single letters (26 unique outputs: normal English + flipped/sideways letters)
+      { plain: "A",   letter: "Ɐ", sym: "⏚" }, // upside-down A
+      { plain: "B",   letter: "V", sym: "⧂" },
+      { plain: "C",   letter: "D", sym: "⟐" },
+      { plain: "D",   letter: "O", sym: "⏢" },
+      { plain: "E",   letter: "Ǝ", sym: "⧃" }, // backwards E
+      { plain: "F",   letter: "Ⅎ", sym: "⚸" }, // upside-down F
+      { plain: "G",   letter: "W", sym: "⛢" },
+      { plain: "H",   letter: "C", sym: "◰" },
+      { plain: "I",   letter: "e", sym: "⏛" },
+      { plain: "J",   letter: "U", sym: "⧆" },
+      { plain: "K",   letter: "ꓘ", sym: "⚹" }, // backwards K
+      { plain: "L",   letter: "ꓶ", sym: "◈" }, // upside-down L
+      { plain: "M",   letter: "N", sym: "◵" },
+      { plain: "N",   letter: "J", sym: "⏞" },
+      { plain: "O",   letter: "I", sym: "⧇" },
+      { plain: "P",   letter: "M", sym: "⚻" },
+      { plain: "Q",   letter: "Y", sym: "⛣" },
+      { plain: "R",   letter: "ꓤ", sym: "◶" }, // backwards R
+      { plain: "S",   letter: "B", sym: "⏠" },
+      { plain: "T",   letter: "ꓕ", sym: "⧄" }, // upside-down T
+      { plain: "U",   letter: "A", sym: "⧅" },
+      { plain: "V",   letter: "S", sym: "⏡" },
+      { plain: "W",   letter: "P", sym: "⚷" },
+      { plain: "X",   letter: "T", sym: "⛥" },
+      { plain: "Y",   letter: "⅄", sym: "◩" }, // upside-down Y
+      { plain: "Z",   letter: "L", sym: "◪" }
     ];
 
-    const BMONIAN_WORDS = {
-      "hello":  "KVARN",
-      "bmo":    "BMO",
-      "home":   "DULOK",
-      "water":  "SHALV",
-      "fire":   "PYRLK",
-      "friend": "TAVON",
-      "danger": "KRAKH",
-      "yes":    "ZOR",
-      "no":     "NUL",
-      "walk":   "STRID",
-      "camp":   "RULTH",
-      "sky":    "VEXIS",
-      "stone":  "GROND",
-      "night":  "MORVA",
-      "sun":    "SOLAR"
-    };
-
-    const BMONIAN_BASE_RING = [
-      "R", "K", "S", "M", "V", "P", "T", "D", "B",
-      "N", "C", "Y", "F", "L", "H", "G", "J", "W",
-      "Z", "A", "E", "Q", "I", "O", "U", "X"
-    ];
-
-    const STYLIZE_MAP = {
-      "A": "Λ", "B": "℧", "C": "∩", "D": "◇", "E": "∃", "F": "Ⅎ",
-      "G": "⊃", "H": "⊢", "I": "∣", "J": "ſ", "K": "∈", "L": "⊣",
-      "M": "Σ", "N": "И", "O": "○", "P": "Р", "Q": "⊗", "R": "Я",
-      "S": "∿", "T": "⊥", "U": "⊂", "V": "∨", "W": "〰", "X": "×",
-      "Y": "⅄", "Z": "≠"
-    };
-
-    const UNSTYLIZE_MAP = Object.fromEntries(
-      Object.entries(STYLIZE_MAP).map(([plain, fancy]) => [fancy, plain])
-    );
-
-    function bmoShiftLetter(up, step, dir) {
-      const idx = BMONIAN_BASE_RING.indexOf(up);
-      if (idx < 0) return up;
-      const delta = (((step * 3) + 2) % 7) * dir;
-      const nextIdx = (idx + delta + 52) % 26;
-      return BMONIAN_BASE_RING[nextIdx];
-    }
-
-    function compressDigraphsToSingleLetters(lowerAlpha) {
-      let out = "";
-      let i = 0;
-      while (i < lowerAlpha.length) {
-        if (i + 1 < lowerAlpha.length) {
-          const pair = lowerAlpha.slice(i, i + 2);
-          if (pair === "th") { out += "Q"; i += 2; continue; }
-          if (pair === "sh") { out += "X"; i += 2; continue; }
-          if (pair === "ch") { out += "Z"; i += 2; continue; }
-          if (pair === "ph") { out += "W"; i += 2; continue; }
-          if (pair === "qu") { out += "K"; i += 2; continue; }
-        }
-        out += lowerAlpha[i].toUpperCase();
-        i += 1;
-      }
-      return out;
-    }
-
-    function stylizeBadlandsLetters(rawUpper) {
-      let out = "";
-      let glyphIdx = 0;
-      for (const ch of rawUpper) {
-        if (ch < "A" || ch > "Z") continue;
-        if (glyphIdx % 2 === 1 || glyphIdx % 5 === 0) {
-          out += STYLIZE_MAP[ch] || ch;
-        } else {
-          out += ch;
-        }
-        glyphIdx++;
-      }
-      return out;
-    }
-
-    function rawCodeToDisplay(raw, useSymbols) {
-      if (useSymbols) {
-        let out = "";
-        let gPos = 0;
-        for (const ch of raw) {
-          if (ch >= "A" && ch <= "Z") {
-            const slot = ((ch.charCodeAt(0) - 65) + (gPos * 5)) % 26;
-            out += BMONIAN_GLYPHS[slot];
-            gPos++;
-          } else if (ch === " ") {
-            out += " / ";
-          }
-        }
-        return out;
-      }
-
-      let out = "";
-      for (const ch of raw) {
-        if (ch >= "A" && ch <= "Z") {
-          out += stylizeBadlandsLetters(ch);
-        } else if (ch === " ") {
-          out += "/";
-        }
-      }
-      return out;
-    }
+    const LETTER_TO_PLAIN = Object.fromEntries(BMO_LEXICON.map(e => [e.letter, e.plain]));
+    const SYM_TO_PLAIN    = Object.fromEntries(BMO_LEXICON.map(e => [e.sym, e.plain]));
+    const ALL_SYMS        = new Set(BMO_LEXICON.map(e => e.sym));
 
     function encodeToBmonian(plainInput, useSymbols) {
-      const words = (plainInput || "").toLowerCase().match(/[a-z]+/g) || [];
-      const codedWords = [];
+      const upper = (plainInput || "").toUpperCase();
+      let out = "";
+      let i = 0;
 
-      words.forEach((curWord, wordIndex) => {
-        if (BMONIAN_WORDS[curWord]) {
-          codedWords.push("W" + BMONIAN_WORDS[curWord]);
-        } else {
-          const compressed = compressDigraphsToSingleLetters(curWord);
-          let wordCode = "L";
-          for (let j = 0; j < compressed.length; j++) {
-            const ch = compressed[j];
-            const shifted = bmoShiftLetter(ch, wordIndex + j, +1);
-            wordCode += (ch === "X" || ch === "Z" || ch === "W") ? ("E" + shifted) : ("S" + shifted);
+      while (i < upper.length) {
+        const ch = upper[i];
+        if (ch >= "A" && ch <= "Z") {
+          let matched = null;
+          for (const entry of BMO_LEXICON) {
+            if (upper.startsWith(entry.plain, i)) {
+              matched = entry;
+              break;
+            }
           }
-          codedWords.push(wordCode);
+          if (matched) {
+            out += useSymbols ? matched.sym : matched.letter;
+            i += matched.plain.length;
+          } else {
+            out += ch;
+            i += 1;
+          }
+        } else if (ch === " ") {
+          out += " ";
+          i += 1;
+        } else {
+          // Preserve punctuation/numbers cleanly
+          out += ch;
+          i += 1;
         }
-      });
-
-      const joined = codedWords.length > 0 ? codedWords.join(" ") : "WLSR";
-      return rawCodeToDisplay(joined, useSymbols);
+      }
+      return out.trim() || (useSymbols ? "⧂◵⧇" : "VNI");
     }
 
     function decodeFromBmonianAuto(encodedInput) {
       const chars = Array.from(encodedInput || "");
-      const hasGlyphs = chars.some(ch => BMONIAN_GLYPHS.includes(ch));
-      let stream = "";
+      const hasGlyphs = chars.some(ch => ALL_SYMS.has(ch));
+      let out = "";
 
-      if (hasGlyphs) {
-        let gPos = 0;
-        for (const ch of chars) {
-          if (ch === "/") {
-            stream += " ";
-            continue;
+      for (const ch of chars) {
+        if (hasGlyphs) {
+          if (SYM_TO_PLAIN[ch]) {
+            out += SYM_TO_PLAIN[ch];
+          } else {
+            out += ch;
           }
-          const gIdx = BMONIAN_GLYPHS.indexOf(ch);
-          if (gIdx >= 0) {
-            const cIdx = (gIdx - ((gPos * 5) % 26) + 78) % 26;
-            stream += String.fromCharCode(65 + cIdx);
-            gPos++;
-          }
-        }
-      } else {
-        for (const ch of chars) {
-          if (ch === "/") {
-            stream += " ";
-            continue;
-          }
-          const up = ch.toUpperCase();
-          if (up >= "A" && up <= "Z") {
-            stream += up;
-          } else if (UNSTYLIZE_MAP[ch]) {
-            stream += UNSTYLIZE_MAP[ch];
+        } else {
+          if (LETTER_TO_PLAIN[ch]) {
+            out += LETTER_TO_PLAIN[ch];
+          } else if (LETTER_TO_PLAIN[ch.toUpperCase()] && ch !== "e") {
+            out += LETTER_TO_PLAIN[ch.toUpperCase()];
+          } else {
+            out += ch.toUpperCase();
           }
         }
       }
 
-      const reverseWords = Object.fromEntries(
-        Object.entries(BMONIAN_WORDS).map(([plain, code]) => [code, plain.toUpperCase()])
-      );
-
-      const tokens = stream.trim().split(/\s+/).filter(Boolean);
-      const decodedWords = [];
-
-      tokens.forEach((tok, wordIndex) => {
-        if (tok.length < 2) return;
-        const kind = tok[0];
-        const payload = tok.slice(1);
-
-        if (kind === "W") {
-          decodedWords.push(reverseWords[payload.toUpperCase()] || payload.toUpperCase());
-        } else if (kind === "L") {
-          let wordOut = "";
-          let charPos = 0;
-          for (let p = 0; p + 1 < payload.length; p += 2) {
-            const shifted = payload[p + 1];
-            const orig = bmoShiftLetter(shifted, wordIndex + charPos, -1);
-            if (orig === "Q") wordOut += "TH";
-            else if (orig === "X") wordOut += "SH";
-            else if (orig === "Z") wordOut += "CH";
-            else if (orig === "W") wordOut += "PH";
-            else if (orig === "K") wordOut += "QU";
-            else wordOut += orig;
-            charPos++;
-          }
-          decodedWords.push(wordOut);
-        }
-      });
-
+      const cleaned = out.trim();
       return {
         detectedSymbols: hasGlyphs,
-        text: decodedWords.length > 0 ? decodedWords.join(" ") : "EMPTY"
+        text: cleaned.length > 0 ? cleaned : "EMPTY"
       };
     }
 
@@ -529,7 +430,7 @@
       document.getElementById("bmoDecodedOut").textContent = res.text;
     }
 
-    // Initialize default BMOnian preview on page load
+    // Initialize default preview on page load
     runBmonianEncode();
 
     // ===================== EMOJI & MAP FEED LOGIC =====================
